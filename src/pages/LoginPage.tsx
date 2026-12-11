@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowRight,
   Construction,
+  Download,
   Droplets,
   Eye,
   EyeOff,
@@ -117,6 +118,17 @@ export function LoginPage() {
           <p className="mt-3 text-sm leading-relaxed text-slate-500 max-w-sm">
             A unified platform to report, track and resolve urban infrastructure issues.
           </p>
+
+          <a
+            href="https://github.com/Yash-Ghuge/Nagar-Setu-Android/releases/latest/download/nagar-setu.apk"
+            download="nagar-setu.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-7 inline-flex items-center gap-2 rounded-xl border border-indigo-200/90 bg-white/90 px-4 py-2.5 text-xs font-semibold text-indigo-700 shadow-xs hover:bg-white hover:border-indigo-300 active:scale-[0.99] transition-all"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Download Citizen App (APK)</span>
+          </a>
         </div>
 
         {/* Subtle Minimal Skyline Accent */}
