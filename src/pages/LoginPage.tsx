@@ -93,26 +93,28 @@ export function LoginPage() {
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col lg:flex-row">
       {/* Left Light Brand Panel */}
-      <div className="relative lg:w-[44%] bg-gradient-to-b from-[#f5f3ff] via-[#f8f8fc] to-[#ede9fe]/80 px-8 py-12 sm:px-14 flex flex-col justify-center overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/70">
-        <div className="relative z-10 max-w-md mx-auto lg:mx-0">
-          {/* Logo + Title */}
-          <div className="flex items-center gap-3.5">
-            <img
-              src="/Nagar Setu Logo.png"
-              alt="Nagar Setu Logo"
-              className="h-12 w-12 rounded-2xl object-contain bg-white p-1.5 shadow-sm border border-indigo-100"
-            />
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">Nagar Setu</h1>
-              <p className="text-xs font-medium text-slate-500">Municipal Authority Portal</p>
-            </div>
+      <div className="relative lg:w-[44%] bg-gradient-to-b from-[#f5f3ff] via-[#f8f8fc] to-[#ede9fe]/80 px-8 py-12 sm:px-14 flex flex-col items-center justify-center text-center overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/70">
+        <div className="relative z-10 max-w-md mx-auto flex flex-col items-center">
+          {/* Very Big Centered Logo */}
+          <img
+            src="/Nagar Setu Logo.png"
+            alt="Nagar Setu Logo"
+            className="h-32 w-32 sm:h-40 sm:w-40 rounded-3xl object-contain bg-white p-3 shadow-md border border-indigo-100"
+          />
+
+          <div className="mt-6">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Nagar Setu
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm font-medium text-indigo-600">
+              Municipal Authority Portal
+            </p>
           </div>
 
-          {/* Main Headline */}
-          <h2 className="mt-10 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 leading-tight">
+          <h2 className="mt-6 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">
             Civic Infrastructure Management
           </h2>
-          <p className="mt-4 text-sm sm:text-base leading-relaxed text-slate-500 max-w-sm">
+          <p className="mt-3 text-sm leading-relaxed text-slate-500 max-w-sm">
             A unified platform to report, track and resolve urban infrastructure issues.
           </p>
         </div>
