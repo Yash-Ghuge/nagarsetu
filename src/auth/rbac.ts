@@ -14,6 +14,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, readonly Permission[]> = {
     'departments:view_all',
     'officers:manage',
     'system:overview',
+    'city_updates:manage',
   ],
   department_officer: [
     'dashboard:view',
@@ -21,6 +22,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, readonly Permission[]> = {
     'complaints:update_status',
     'complaints:set_deadline',
     'complaints:verify_resolution',
+    'city_updates:manage',
   ],
 };
 

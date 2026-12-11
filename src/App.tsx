@@ -2,12 +2,11 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext';
 import { DashboardLayout } from './components/DashboardLayout';
 import { ProtectedRoute, RequirePermission } from './components/ProtectedRoute';
+import { CityUpdatesPage } from './pages/CityUpdatesPage';
 import { DashboardHome } from './pages/DashboardHome';
 import { DepartmentsPage } from './pages/DepartmentsPage';
 import { IssueDetailPage } from './pages/IssueDetailPage';
 import { LoginPage } from './pages/LoginPage';
-import { OfficersPage } from './pages/OfficersPage';
-import { SystemOverviewPage } from './pages/SystemOverviewPage';
 
 export function App() {
   return (
@@ -21,26 +20,18 @@ export function App() {
               <Route index element={<DashboardHome />} />
               <Route path="issues/:docId" element={<IssueDetailPage />} />
               <Route
+                path="city-updates"
+                element={
+                  <RequirePermission permission="city_updates:manage">
+                    <CityUpdatesPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
                 path="departments"
                 element={
                   <RequirePermission permission="departments:view_all">
                     <DepartmentsPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="officers"
-                element={
-                  <RequirePermission permission="officers:manage">
-                    <OfficersPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="system"
-                element={
-                  <RequirePermission permission="system:overview">
-                    <SystemOverviewPage />
                   </RequirePermission>
                 }
               />

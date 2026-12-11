@@ -1,5 +1,7 @@
 import {
+  addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -15,15 +17,21 @@ import type { DepartmentId } from '../auth/types';
 import { db } from '../firebase';
 import type {
   CitizenProfile,
+  CityUpdate,
+  CityUpdatePriority,
   Complaint,
   ComplaintSeverity,
   ComplaintStatus,
+  CreateCityUpdateInput,
   DataAdapter,
+  MediaItem,
   MunicipalOfficer,
+  UpdateCityUpdateInput,
 } from './types';
 
 const ISSUES_COLLECTION = 'issues';
 const OFFICERS_COLLECTION = 'officers';
+const CITY_UPDATES_COLLECTION = 'city_updates';
 
 function normalizeDepartmentId(raw: unknown): DepartmentId {
   const val = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
@@ -151,8 +159,41 @@ function extractCoordinates(data: DocumentData): {
 function extractMedia(data: DocumentData): {
   mediaUrl: string | null;
   mediaType: 'image' | 'video' | null;
+  mediaItems: MediaItem[];
 } {
   const rawType = typeof data.mediaType === 'string' ? data.mediaType.trim().toLowerCase() : '';
+  const items: MediaItem[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (url: string, type: 'image' | 'video') => {
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    items.push({ url, type });
+  };
+
+  if (Array.isArray(data.mediaUrls)) {
+    for (const entry of data.mediaUrls) {
+      if (typeof entry === 'string' && entry.trim()) {
+        const u = entry.trim();
+        const isVideo = /\.(mp4|webm|mov|mkv)(\?|$)/i.test(u);
+        pushUnique(u, isVideo ? 'video' : 'image');
+      }
+    }
+  }
+
+  const base64Arrays = [data.mediaBase64List, data.mediaBase64s];
+  for (const arr of base64Arrays) {
+    if (Array.isArray(arr)) {
+      for (const entry of arr) {
+        if (typeof entry === 'string' && entry.trim()) {
+          const b = entry.trim();
+          const uri = b.startsWith('data:') ? b : `data:image/jpeg;base64,${b}`;
+          pushUnique(uri, 'image');
+        }
+      }
+    }
+  }
+
   const url = typeof data.mediaUrl === 'string' && data.mediaUrl.trim() ? data.mediaUrl.trim() : null;
   const base64 =
     typeof data.mediaBase64 === 'string' && data.mediaBase64.trim() ? data.mediaBase64.trim() : null;
@@ -160,18 +201,21 @@ function extractMedia(data: DocumentData): {
   if (url) {
     const isVideo =
       rawType.includes('video') || /\.(mp4|webm|mov|mkv)(\?|$)/i.test(url);
-    return { mediaUrl: url, mediaType: isVideo ? 'video' : 'image' };
-  }
-
-  if (base64) {
+    pushUnique(url, isVideo ? 'video' : 'image');
+  } else if (base64) {
     const isVideo = rawType.includes('video');
     const resolvedDataUri = base64.startsWith('data:')
       ? base64
       : `data:${isVideo ? 'video/mp4' : 'image/jpeg'};base64,${base64}`;
-    return { mediaUrl: resolvedDataUri, mediaType: isVideo ? 'video' : 'image' };
+    pushUnique(resolvedDataUri, isVideo ? 'video' : 'image');
   }
 
-  return { mediaUrl: null, mediaType: null };
+  const primary = items[0] ?? null;
+  return {
+    mediaUrl: primary ? primary.url : null,
+    mediaType: primary ? primary.type : null,
+    mediaItems: items,
+  };
 }
 
 function mapIssueDoc(docId: string, data: DocumentData): Complaint {
@@ -220,6 +264,7 @@ function mapIssueDoc(docId: string, data: DocumentData): Complaint {
     description,
     mediaUrl: media.mediaUrl,
     mediaType: media.mediaType,
+    mediaItems: media.mediaItems,
     departmentId,
     departmentLabel: DEPARTMENTS[departmentId].name,
     hasExplicitDepartment,
@@ -251,6 +296,51 @@ function filterByDepartment(
 ): Complaint[] {
   if (!departmentId) return items;
   return items.filter((item) => item.departmentId === departmentId);
+}
+
+function normalizePriority(raw: unknown): CityUpdatePriority {
+  const val = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (val === 'urgent') return 'Urgent';
+  if (val === 'important') return 'Important';
+  return 'Normal';
+}
+
+function mapCityUpdateDoc(docId: string, data: DocumentData): CityUpdate {
+  const departmentId = normalizeDepartmentId(data.departmentId ?? data.department);
+  const created = parseTimestamp(data.createdAt);
+  const imageUrl = typeof data.imageUrl === 'string' ? data.imageUrl.trim() : '';
+  const imageBase64 = typeof data.imageBase64 === 'string' ? data.imageBase64.trim() : '';
+
+  let previewImageSrc: string | null = null;
+  if (imageUrl) {
+    previewImageSrc = imageUrl;
+  } else if (imageBase64) {
+    previewImageSrc = imageBase64.startsWith('data:')
+      ? imageBase64
+      : `data:image/jpeg;base64,${imageBase64}`;
+  }
+
+  return {
+    id: docId,
+    title: typeof data.title === 'string' ? data.title : '',
+    message: typeof data.message === 'string' ? data.message : '',
+    department:
+      (typeof data.department === 'string' && data.department.trim()) ||
+      DEPARTMENTS[departmentId].name,
+    departmentId,
+    area: typeof data.area === 'string' ? data.area.trim() : '',
+    priority: normalizePriority(data.priority),
+    createdBy: typeof data.createdBy === 'string' ? data.createdBy : '',
+    createdByName:
+      (typeof data.createdByName === 'string' && data.createdByName.trim()) ||
+      'Municipal Authority',
+    active: data.active !== false,
+    imageUrl,
+    imageBase64,
+    previewImageSrc,
+    createdAt: created.formatted,
+    createdAtMs: created.ms,
+  };
 }
 
 const firestoreDataAdapter: DataAdapter = {
@@ -404,6 +494,98 @@ const firestoreDataAdapter: DataAdapter = {
       console.info(`[NagarSetu] Assigned issues/${docId} -> '${departmentId}'.`);
     } catch (err) {
       console.error(`[NagarSetu] Failed assigning issues/${docId} department:`, err);
+      throw err;
+    }
+  },
+
+  subscribeToCityUpdates(
+    onData: (updates: CityUpdate[]) => void,
+    onError: (error: Error) => void
+  ): () => void {
+    const q = query(collection(db, CITY_UPDATES_COLLECTION));
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const items = snapshot.docs
+          .map((d) => mapCityUpdateDoc(d.id, d.data()))
+          .sort((a, b) => b.createdAtMs - a.createdAtMs);
+        console.info(
+          `[NagarSetu] Realtime snapshot on '${CITY_UPDATES_COLLECTION}': ${items.length} update(s).`
+        );
+        onData(items);
+      },
+      (err) => {
+        console.error(
+          `[NagarSetu] Firestore subscription error on '${CITY_UPDATES_COLLECTION}':`,
+          err
+        );
+        onError(err);
+      }
+    );
+  },
+
+  async createCityUpdate(input: CreateCityUpdateInput): Promise<string> {
+    try {
+      // Only include exact allowed fields per Firestore Rules schema
+      const payload = {
+        title: input.title.trim().slice(0, 140),
+        message: input.message.trim().slice(0, 2000),
+        department: input.department.trim().slice(0, 100),
+        departmentId: input.departmentId,
+        area: (input.area ?? '').trim().slice(0, 140),
+        priority: input.priority,
+        createdBy: input.createdBy,
+        createdByName: input.createdByName.trim().slice(0, 100),
+        active: true,
+        imageUrl: (input.imageUrl ?? '').trim().slice(0, 2048),
+        imageBase64: (input.imageBase64 ?? '').trim().slice(0, 750000),
+        createdAt: serverTimestamp(),
+      };
+      const docRef = await addDoc(collection(db, CITY_UPDATES_COLLECTION), payload);
+      console.info(`[NagarSetu] Published city_updates/${docRef.id}.`);
+      return docRef.id;
+    } catch (err) {
+      console.error(`[NagarSetu] Failed creating city update:`, err);
+      throw err;
+    }
+  },
+
+  async updateCityUpdate(id: string, input: UpdateCityUpdateInput): Promise<void> {
+    try {
+      const payload = {
+        title: input.title.trim().slice(0, 140),
+        message: input.message.trim().slice(0, 2000),
+        department: input.department.trim().slice(0, 100),
+        departmentId: input.departmentId,
+        area: (input.area ?? '').trim().slice(0, 140),
+        priority: input.priority,
+        imageUrl: (input.imageUrl ?? '').trim().slice(0, 2048),
+        imageBase64: (input.imageBase64 ?? '').trim().slice(0, 750000),
+      };
+      await updateDoc(doc(db, CITY_UPDATES_COLLECTION, id), payload);
+      console.info(`[NagarSetu] Updated city_updates/${id} details.`);
+    } catch (err) {
+      console.error(`[NagarSetu] Failed updating city_updates/${id}:`, err);
+      throw err;
+    }
+  },
+
+  async toggleCityUpdateActive(id: string, active: boolean): Promise<void> {
+    try {
+      await updateDoc(doc(db, CITY_UPDATES_COLLECTION, id), { active });
+      console.info(`[NagarSetu] Updated city_updates/${id} active -> ${active}.`);
+    } catch (err) {
+      console.error(`[NagarSetu] Failed toggling city_updates/${id}:`, err);
+      throw err;
+    }
+  },
+
+  async deleteCityUpdate(id: string): Promise<void> {
+    try {
+      await deleteDoc(doc(db, CITY_UPDATES_COLLECTION, id));
+      console.info(`[NagarSetu] Deleted city_updates/${id}.`);
+    } catch (err) {
+      console.error(`[NagarSetu] Failed deleting city_updates/${id}:`, err);
       throw err;
     }
   },

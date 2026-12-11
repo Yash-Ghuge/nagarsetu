@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // --- Android App Users & Usernames ---
+    // --- Android App Users & Usernames (Preserved + Authority Read) ---
     match /users/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || isSuperAdmin() || isDepartmentOfficer());
       allow write: if request.auth != null && request.auth.uid == userId;
@@ -12,6 +12,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && !exists(/databases/$(database)/documents/usernames/$(username))
         && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // --- Role & Department Helpers ---
@@ -42,6 +43,10 @@ service cloud.firestore {
       );
     }
 
+    function isAuthority() {
+      return isSuperAdmin() || isDepartmentOfficer();
+    }
+
     function officerDepartment() {
       return ('departmentId' in request.auth.token && request.auth.token.departmentId != null)
         ? request.auth.token.departmentId
@@ -54,14 +59,9 @@ service cloud.firestore {
 
     // --- Citizen Issues (Android App + Web Authority Dashboard) ---
     match /issues/{issueId} {
-      // Preserves Android Explore tab read access for all authenticated users
       allow read: if isSignedIn();
-
-      // Authenticated citizens (Android app) or Super Admin can create issues
       allow create: if isSignedIn();
 
-      // Super Admin can update any field; Department Officers can update status
-      // (and rejectionReason when rejecting) on issues unassigned or assigned to their department
       allow update: if isSuperAdmin()
         || (
           isDepartmentOfficer()
@@ -74,7 +74,45 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isSuperAdmin();
+      allow delete: if isSuperAdmin()
+        || (isSignedIn() && 'userId' in resource.data && resource.data.userId == request.auth.uid);
+    }
+
+    // --- City Updates (Municipal Bulletins) ---
+    match /city_updates/{updateId} {
+      allow read: if isSignedIn();
+
+      allow create: if isAuthority()
+        && request.resource.data.keys().hasOnly([
+          'title', 'message', 'department', 'createdAt',
+          'departmentId', 'area', 'priority', 'createdBy',
+          'createdByName', 'active', 'imageUrl', 'imageBase64'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1
+        && request.resource.data.message.size() <= 2000
+        && request.resource.data.department is string
+        && request.resource.data.department.size() >= 1
+        && request.resource.data.department.size() <= 100
+        && (!('createdBy' in request.resource.data) || request.resource.data.createdBy == request.auth.uid)
+        && (!('imageUrl' in request.resource.data) || (request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 2048))
+        && (!('imageBase64' in request.resource.data) || (request.resource.data.imageBase64 is string && request.resource.data.imageBase64.size() <= 750000));
+
+      allow update: if isAuthority()
+        && request.resource.data.keys().hasOnly([
+          'title', 'message', 'department', 'createdAt',
+          'departmentId', 'area', 'priority', 'createdBy',
+          'createdByName', 'active', 'imageUrl', 'imageBase64'
+        ])
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && (!('createdBy' in resource.data) || request.resource.data.createdBy == resource.data.createdBy)
+        && (!('imageUrl' in request.resource.data) || (request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 2048))
+        && (!('imageBase64' in request.resource.data) || (request.resource.data.imageBase64 is string && request.resource.data.imageBase64.size() <= 750000));
+
+      allow delete: if isAuthority();
     }
 
     // --- Legacy / Optional Complaints Collection ---
@@ -84,10 +122,11 @@ service cloud.firestore {
         || (
           isDepartmentOfficer()
           && (!('departmentId' in resource.data) || resource.data.departmentId == null || resource.data.departmentId == officerDepartment())
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy', 'rejectionReason'])
           && ('status' in request.resource.data && isValidStatus(request.resource.data.status))
         );
-      allow delete: if isSuperAdmin();
+      allow delete: if isSuperAdmin()
+        || (isSignedIn() && 'userId' in resource.data && resource.data.userId == request.auth.uid);
     }
 
     // --- Municipal Officers Directory (Super Admin only) ---

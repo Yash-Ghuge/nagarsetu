@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   ChevronDown,
   Inbox,
   LayoutGrid,
   LogOut,
+  Megaphone,
   Menu,
-  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
@@ -30,22 +29,16 @@ const NAV_ITEMS: NavItem[] = [
     icon: Inbox,
   },
   {
+    label: 'City Updates',
+    to: '/dashboard/city-updates',
+    permission: 'city_updates:manage',
+    icon: Megaphone,
+  },
+  {
     label: 'Departments',
     to: '/dashboard/departments',
     permission: 'departments:view_all',
     icon: LayoutGrid,
-  },
-  {
-    label: 'Officers',
-    to: '/dashboard/officers',
-    permission: 'officers:manage',
-    icon: Users,
-  },
-  {
-    label: 'System',
-    to: '/dashboard/system',
-    permission: 'system:overview',
-    icon: Activity,
   },
 ];
 

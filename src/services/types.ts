@@ -8,6 +8,11 @@ export type ComplaintStatus =
 
 export type ComplaintSeverity = 'Critical' | 'High' | 'Medium' | 'Low';
 
+export interface MediaItem {
+  url: string;
+  type: 'image' | 'video';
+}
+
 export interface Complaint {
   /** Firestore document ID (issues/{docId}) used for updates */
   docId: string;
@@ -18,6 +23,7 @@ export interface Complaint {
   description: string;
   mediaUrl: string | null;
   mediaType: 'image' | 'video' | null;
+  mediaItems: MediaItem[];
   departmentId: DepartmentId;
   departmentLabel: string;
   hasExplicitDepartment: boolean;
@@ -58,6 +64,51 @@ export interface CitizenProfile {
   phoneNumber: string | null;
 }
 
+export type CityUpdatePriority = 'Normal' | 'Important' | 'Urgent';
+
+export interface CityUpdate {
+  id: string;
+  title: string;
+  message: string;
+  department: string;
+  departmentId: DepartmentId;
+  area: string;
+  priority: CityUpdatePriority;
+  createdBy: string;
+  createdByName: string;
+  active: boolean;
+  imageUrl: string;
+  imageBase64: string;
+  /** Resolved image src for UI rendering (imageUrl or data URI from imageBase64) */
+  previewImageSrc: string | null;
+  createdAt: string;
+  createdAtMs: number;
+}
+
+export interface CreateCityUpdateInput {
+  title: string;
+  message: string;
+  department: string;
+  departmentId: DepartmentId;
+  area?: string;
+  priority: CityUpdatePriority;
+  createdBy: string;
+  createdByName: string;
+  imageUrl?: string;
+  imageBase64?: string;
+}
+
+export interface UpdateCityUpdateInput {
+  title: string;
+  message: string;
+  department: string;
+  departmentId: DepartmentId;
+  area?: string;
+  priority: CityUpdatePriority;
+  imageUrl?: string;
+  imageBase64?: string;
+}
+
 export interface DataAdapter {
   fetchComplaints(departmentId?: DepartmentId | null): Promise<Complaint[]>;
   subscribeToComplaints(
@@ -83,4 +134,12 @@ export interface DataAdapter {
     departmentId: DepartmentId,
     updatedBy?: string
   ): Promise<void>;
+  subscribeToCityUpdates(
+    onData: (updates: CityUpdate[]) => void,
+    onError: (error: Error) => void
+  ): () => void;
+  createCityUpdate(input: CreateCityUpdateInput): Promise<string>;
+  updateCityUpdate(id: string, input: UpdateCityUpdateInput): Promise<void>;
+  toggleCityUpdateActive(id: string, active: boolean): Promise<void>;
+  deleteCityUpdate(id: string): Promise<void>;
 }

@@ -13,7 +13,8 @@ export type Permission =
   | 'complaints:escalate'
   | 'departments:view_all'
   | 'officers:manage'
-  | 'system:overview';
+  | 'system:overview'
+  | 'city_updates:manage';
 
 export interface AuthUser {
   id: string;

@@ -93,6 +93,7 @@ export function IssueDetailPage() {
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [pendingNextStatus, setPendingNextStatus] = useState<ComplaintStatus | null>(null);
   const [copied, setCopied] = useState(false);
+  const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const canUpdateStatus = can('complaints:update_status');
@@ -446,45 +447,90 @@ export function IssueDetailPage() {
         <div className="lg:col-span-7 space-y-5">
           {/* Uploaded Evidence Card */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.05)] space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white">
-                {issue.mediaType === 'video' ? 'Video Evidence' : 'Photo Evidence'}
-              </span>
-              {issue.mediaUrl && issue.mediaType === 'image' && (
-                <button
-                  type="button"
-                  onClick={() => setLightboxOpen(true)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  Expand
-                </button>
-              )}
-            </div>
+            {(() => {
+              const mediaList =
+                issue.mediaItems.length > 0
+                  ? issue.mediaItems
+                  : issue.mediaUrl
+                  ? [{ url: issue.mediaUrl, type: issue.mediaType ?? 'image' }]
+                  : [];
+              const safeIndex =
+                activeMediaIndex < mediaList.length ? activeMediaIndex : 0;
+              const currentMedia = mediaList[safeIndex] ?? null;
 
-            {issue.mediaUrl ? (
-              <div className="relative overflow-hidden rounded-xl border border-slate-200/70 bg-slate-950 flex items-center justify-center max-h-[340px]">
-                {issue.mediaType === 'video' ? (
-                  <video
-                    src={issue.mediaUrl}
-                    controls
-                    className="max-h-[340px] w-full object-contain"
-                  />
-                ) : (
-                  <img
-                    src={issue.mediaUrl}
-                    alt={issue.category}
-                    onClick={() => setLightboxOpen(true)}
-                    className="max-h-[340px] w-full object-cover cursor-zoom-in hover:opacity-95 transition-opacity"
-                  />
-                )}
-              </div>
-            ) : (
-              <div className="py-16 rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400">
-                <ImageOff className="h-7 w-7" />
-                <p className="mt-2 text-xs">No photo or video was attached to this report.</p>
-              </div>
-            )}
+              return (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white">
+                      {currentMedia?.type === 'video'
+                        ? 'Video Evidence'
+                        : `Photo Evidence${mediaList.length > 1 ? ` (${mediaList.length})` : ''}`}
+                    </span>
+                    {currentMedia && currentMedia.type === 'image' && (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxOpen(true)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        Expand
+                      </button>
+                    )}
+                  </div>
+
+                  {currentMedia ? (
+                    <>
+                      <div className="relative overflow-hidden rounded-xl border border-slate-200/70 bg-slate-950 flex items-center justify-center max-h-[340px]">
+                        {currentMedia.type === 'video' ? (
+                          <video
+                            src={currentMedia.url}
+                            controls
+                            className="max-h-[340px] w-full object-contain"
+                          />
+                        ) : (
+                          <img
+                            src={currentMedia.url}
+                            alt={issue.category}
+                            onClick={() => setLightboxOpen(true)}
+                            className="max-h-[340px] w-full object-cover cursor-zoom-in hover:opacity-95 transition-opacity"
+                          />
+                        )}
+                      </div>
+
+                      {mediaList.length > 1 && (
+                        <div className="flex items-center gap-2 overflow-x-auto pt-1">
+                          {mediaList.map((m, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => setActiveMediaIndex(idx)}
+                              className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
+                                idx === safeIndex
+                                  ? 'border-indigo-600 ring-2 ring-indigo-500/20'
+                                  : 'border-slate-200 opacity-70 hover:opacity-100'
+                              }`}
+                            >
+                              <img
+                                src={m.url}
+                                alt={`${issue.category} ${idx + 1}`}
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="py-16 rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400">
+                      <ImageOff className="h-7 w-7" />
+                      <p className="mt-2 text-xs">
+                        No photo or video was attached to this report.
+                      </p>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           {/* Resolution Tracking Card */}
@@ -766,27 +812,37 @@ export function IssueDetailPage() {
       </div>
 
       {/* Fullscreen Image Lightbox */}
-      {lightboxOpen && issue.mediaUrl && issue.mediaType === 'image' && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <button
-            type="button"
+      {lightboxOpen && (() => {
+        const mediaList =
+          issue.mediaItems.length > 0
+            ? issue.mediaItems
+            : issue.mediaUrl
+            ? [{ url: issue.mediaUrl, type: issue.mediaType ?? 'image' }]
+            : [];
+        const current = mediaList[activeMediaIndex] ?? mediaList[0];
+        if (!current || current.type !== 'image') return null;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4"
             onClick={() => setLightboxOpen(false)}
-            aria-label="Close full image"
-            className="absolute top-4 right-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20 cursor-pointer"
           >
-            <X className="h-5 w-5" />
-          </button>
-          <img
-            src={issue.mediaUrl}
-            alt={issue.category}
-            className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              aria-label="Close full image"
+              className="absolute top-4 right-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={current.url}
+              alt={issue.category}
+              className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        );
+      })()}
 
       <ConfirmStatusModal
         open={Boolean(pendingNextStatus)}
