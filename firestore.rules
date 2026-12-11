@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // --- Android App Users & Usernames ---
+    match /users/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || isSuperAdmin() || isDepartmentOfficer());
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /usernames/{username} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && !exists(/databases/$(database)/documents/usernames/$(username))
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    // --- Role & Department Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasUserProfile() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        ('role' in request.auth.token && request.auth.token.role == 'super_admin') ||
+        (hasUserProfile() && 'role' in userProfile() && userProfile().role == 'super_admin')
+      );
+    }
+
+    function isDepartmentOfficer() {
+      return isSignedIn() && (
+        ('role' in request.auth.token && request.auth.token.role == 'department_officer') ||
+        (hasUserProfile() && 'role' in userProfile() && userProfile().role == 'department_officer')
+      );
+    }
+
+    function officerDepartment() {
+      return ('departmentId' in request.auth.token && request.auth.token.departmentId != null)
+        ? request.auth.token.departmentId
+        : (hasUserProfile() && 'departmentId' in userProfile() ? userProfile().departmentId : null);
+    }
+
+    function isValidStatus(status) {
+      return status in ['Pending', 'In Progress', 'Resolved', 'Rejected'];
+    }
+
+    // --- Citizen Issues (Android App + Web Authority Dashboard) ---
+    match /issues/{issueId} {
+      // Preserves Android Explore tab read access for all authenticated users
+      allow read: if isSignedIn();
+
+      // Authenticated citizens (Android app) or Super Admin can create issues
+      allow create: if isSignedIn();
+
+      // Super Admin can update any field; Department Officers can update status
+      // (and rejectionReason when rejecting) on issues unassigned or assigned to their department
+      allow update: if isSuperAdmin()
+        || (
+          isDepartmentOfficer()
+          && (!('departmentId' in resource.data) || resource.data.departmentId == null || resource.data.departmentId == officerDepartment())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy', 'rejectionReason'])
+          && ('status' in request.resource.data && isValidStatus(request.resource.data.status))
+          && (
+            request.resource.data.status != 'Rejected' ||
+            ('rejectionReason' in request.resource.data && request.resource.data.rejectionReason is string && request.resource.data.rejectionReason.size() > 0)
+          )
+        );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // --- Legacy / Optional Complaints Collection ---
+    match /complaints/{complaintId} {
+      allow read, create: if isSignedIn();
+      allow update: if isSuperAdmin()
+        || (
+          isDepartmentOfficer()
+          && (!('departmentId' in resource.data) || resource.data.departmentId == null || resource.data.departmentId == officerDepartment())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy'])
+          && ('status' in request.resource.data && isValidStatus(request.resource.data.status))
+        );
+      allow delete: if isSuperAdmin();
+    }
+
+    // --- Municipal Officers Directory (Super Admin only) ---
+    match /officers/{officerId} {
+      allow read, write: if isSuperAdmin();
+    }
+  }
+}
