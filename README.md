@@ -5,7 +5,7 @@ Nagar Setu is a civic issue reporting system with two parts: an Android app for 
 
 A citizen can photograph a local problem, review the issue identified by the app, and submit a report with its details and location. The relevant authority can then review the report, assign it to a department, and update its status. Citizens can follow those updates in the app.
 
-Live dashboard: https://hacknagarsetu.vercel.app/login  [h](https://hacknagarsetu.vercel.app/login)
+Live dashboard: https://hacknagarsetu.vercel.app/login
 Android app: Download the latest APK
 How it works
 1. A citizen opens Nagar Setu and takes a photograph of a civic issue, such as a pothole, damaged road, waterlogging, or another supported problem.
