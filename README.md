@@ -48,16 +48,12 @@ Database	Cloud Firestore
 Media storage	Firebase Storage
 Try Nagar Setu
 Web dashboard
-Open the Nagar Setu dashboard. Dashboard access may require an authorized account.
+Open the Nagar Setu dashboard. Dashboard access does not require an authorized account.
 Android application
-1. Open the latest GitHub release.
-2. Download nagar-setu.apk from the release assets.
+1. Open the Authority website
+2. Download nagar-setu.apk from the home page.
 3. Install the APK on an Android device and open Nagar Setu.
-Install the app only from the project's official GitHub release page.
-Repository information
-This repository is used to publish the Android application package. The APK is available under GitHub Releases. The Android source code is not included in this repository.
 
-The authority dashboard is maintained and deployed separately. Its live version is available at https://hacknagarsetu.vercel.app/login.
 Maintainer
 Yash Ghuge
 GitHub: https://github.com/Yash-Ghuge
