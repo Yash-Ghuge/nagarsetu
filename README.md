@@ -98,32 +98,10 @@ A concise log of key engineering pivots and build milestones while shipping Naga
 
 ---
 
-## Try NagarSetu & Local Setup
-
-### Live Demo Access
+## Try NagarSetu
 
 - **Web Authority Portal:** Open [https://hacknagarsetu.vercel.app/login](https://hacknagarsetu.vercel.app/login) and use **1-Click Demo Login** to sign in as *Super Admin*, *Road Dept.*, *Water Dept.*, *Electricity Dept.*, or *Sanitation Dept.*
-- **Android App:** Download [nagar-setu.apk (`v1.1.0`)](https://github.com/Yash-Ghuge/Nagar-Setu-Android/releases/download/v1.1.0/nagar-setu.apk), install on Android 7.0+, and tap **Demo Login** (`abc@gmail.com` / `123456`) or register a new citizen account.
-
-### Build Locally
-
-**Android Citizen App ([`Nagar-Setu-Android`](https://github.com/Yash-Ghuge/Nagar-Setu-Android)):**
-```powershell
-git clone https://github.com/Yash-Ghuge/Nagar-Setu-Android.git
-cd Nagar-Setu-Android
-# Configure local.properties (sdk.dir) and optional keystore.properties for release signing
-.\gradlew.bat assembleDebug
-.\gradlew.bat assembleRelease
-```
-
-**Web Authority Portal ([`nagarsetu`](https://github.com/Yash-Ghuge/nagarsetu)):**
-```bash
-git clone https://github.com/Yash-Ghuge/nagarsetu.git
-cd nagarsetu
-npm install
-npm run dev
-npm run build
-```
+- **Android Citizen App:** Download [nagar-setu.apk (`v1.1.0`)](https://github.com/Yash-Ghuge/Nagar-Setu-Android/releases/download/v1.1.0/nagar-setu.apk), install on Android 7.0+, and tap **Demo Login** (`abc@gmail.com` / `123456`) or register a new citizen account.
 
 ---
 
